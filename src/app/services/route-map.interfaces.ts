@@ -54,6 +54,7 @@ export interface OSRMRouteResponse {
     legs: Array<{
       distance: number;
       duration: number;
+      summary: string;
     }>;
   }>;
 }

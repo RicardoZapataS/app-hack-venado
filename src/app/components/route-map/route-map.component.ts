@@ -34,6 +34,20 @@ export class RouteMapComponent implements AfterViewInit, OnInit {
   private readonly apiService = inject(ApiService);
   private readonly destroyRef = inject(DestroyRef);
 
+  // Route flow state signals
+  private readonly activePointIndex = signal(0);
+  private readonly completedPoints = signal<Set<number>>(new Set<number>());
+  private readonly pointTasksCompletion = signal<Map<number, Set<string>>>(new Map<number, Set<string>>());
+  private readonly routeSegments = signal<any[]>([]);
+
+  // Computed signals
+  private readonly isPointEnabled = (index: number) => computed(() => index === this.activePointIndex());
+  private readonly isPointCompleted = (index: number) => computed(() => this.completedPoints().has(index));
+  private readonly areAllTasksCompleted = (pointIndex: number) => computed(() => {
+    const completion = this.pointTasksCompletion().get(pointIndex);
+    return completion && completion.size > 0; // Will be updated with actual task count
+  });
+
   readonly routeData = input<RouteMapData | null>(null);
   readonly isLoading = input<boolean>(false);
 
@@ -41,6 +55,7 @@ export class RouteMapComponent implements AfterViewInit, OnInit {
   private routeControl: any = null;
   private markers: any[] = [];
   private routeLine: any = null;
+  private routeSegmentsPolylines: any[] = []; // Store individual segment polylines
   private lastRouteDataHash: string = '';
   private forceRedraw = false;
 
@@ -188,7 +203,6 @@ export class RouteMapComponent implements AfterViewInit, OnInit {
 
   private updateMap(): void {
     if (!this.map || !this.routeData()) {
-      console.log('Cannot update map: map or routeData not available');
       return;
     }
 
@@ -197,22 +211,16 @@ export class RouteMapComponent implements AfterViewInit, OnInit {
     // Calculate hash of route data to avoid redundant redraws
     const currentHash = this.calculateRouteDataHash(data);
     if (currentHash === this.lastRouteDataHash && !this.forceRedraw) {
-      console.log('Route data unchanged, skipping redraw');
       return;
     }
 
-    console.log('Updating map with data:', this.routeData());
     this.lastRouteDataHash = currentHash;
     this.forceRedraw = false;
     this.clearMap();
 
     const waypoints = data.google_maps_data.waypoints;
 
-    console.log('Waypoints:', waypoints);
-    console.log('Route stops:', data.optimization.route);
-
     if (!waypoints || waypoints.length === 0) {
-      console.log('No waypoints available');
       return;
     }
 
@@ -220,30 +228,23 @@ export class RouteMapComponent implements AfterViewInit, OnInit {
     const origin = waypoints[0];
     const remainingWaypoints = waypoints.slice(1);
 
-    console.log('Origin (first waypoint):', origin);
-    console.log('Remaining waypoints:', remainingWaypoints);
-
     // Validate coordinates are within Bolivia bounds
     this.validateCoordinates(origin, waypoints);
 
     // Add origin marker (first waypoint)
-    console.log('Adding origin marker at:', origin.lat, origin.lng);
     this.addOriginMarker(origin.lat, origin.lng);
 
     // Add customer markers
     data.optimization.route.forEach((stop, index) => {
-      console.log(`Adding customer marker ${index + 1} at:`, stop.latitude, stop.longitude);
       this.addCustomerMarker(stop, index + 1);
     });
 
     // Draw route using OSRM starting from first waypoint
-    console.log('About to draw route with origin:', origin, 'and waypoints:', remainingWaypoints);
     this.drawRoute(origin, remainingWaypoints);
 
     // Fit bounds to show entire route including markers and route
     this.fitBounds();
 
-    console.log('Map update complete, markers:', this.markers.length);
   }
 
   private validateCoordinates(origin: any, waypoints: any[]): void {
@@ -254,8 +255,6 @@ export class RouteMapComponent implements AfterViewInit, OnInit {
       minLng: -69.6,
       maxLng: -57.5
     };
-
-    console.log('Validating coordinates within Bolivia bounds:', boliviaBounds);
 
     if (origin.lat < boliviaBounds.minLat || origin.lat > boliviaBounds.maxLat ||
         origin.lng < boliviaBounds.minLng || origin.lng > boliviaBounds.maxLng) {
@@ -293,6 +292,10 @@ export class RouteMapComponent implements AfterViewInit, OnInit {
       (this.routeLine as any).remove();
       this.routeLine = null;
     }
+
+    // Clear individual route segment polylines
+    this.routeSegmentsPolylines.forEach((polyline: any) => polyline.remove());
+    this.routeSegmentsPolylines = [];
   }
 
   private addOriginMarker(lat: number, lng: number): void {
@@ -311,7 +314,6 @@ export class RouteMapComponent implements AfterViewInit, OnInit {
         .bindPopup('<strong>Inicio de ruta</strong>');
 
       this.markers.push(marker);
-      console.log('Origin marker added successfully');
     } catch (error) {
       console.error('Error adding origin marker:', error);
     }
@@ -336,31 +338,35 @@ export class RouteMapComponent implements AfterViewInit, OnInit {
 
       // Add click event to fetch tasks and update popup
       marker.on('click', () => {
-        console.log('Marker clicked, stop data:', stop);
-        console.log('Customer ID:', stop.customer_id);
+        const pointIndex = order - 1;
+        const isEnabled = pointIndex === this.activePointIndex();
+
+        // Only allow click if point is enabled (current active point)
+        if (!isEnabled) {
+          console.log('Point is locked, cannot interact');
+          return;
+        }
 
         if (stop.customer_id) {
-          this.fetchTasksAndUpdatePopup(marker, stop.customer_id, stop);
+          this.fetchTasksAndUpdatePopup(marker, stop.customer_id, stop, pointIndex);
         } else {
           console.error('No customer_id found in stop data');
         }
       });
 
       this.markers.push(marker);
-      console.log(`Customer marker ${order} added successfully at`, stop.latitude, stop.longitude);
     } catch (error) {
       console.error('Error adding customer marker:', error);
     }
   }
 
-  private fetchTasksAndUpdatePopup(marker: any, customerId: string, stop: any): void {
-    console.log('Fetching tasks for customer:', customerId);
+  private fetchTasksAndUpdatePopup(marker: any, customerId: string, stop: any, pointIndex: number): void {
     this.apiService.getCompanyTasks(customerId).subscribe({
       next: (response: CompanyTasksResponse) => {
-        console.log('Tasks response:', response);
-        const updatedPopupContent = this.createPopupContentWithTasks(stop, response);
+        const updatedPopupContent = this.createPopupContentWithTasks(stop, response, pointIndex);
         marker.setPopupContent(updatedPopupContent);
         marker.openPopup();
+        this.attachPopupEventListeners(marker, pointIndex, response);
       },
       error: (error: any) => {
         console.error('Error fetching tasks:', error);
@@ -368,28 +374,151 @@ export class RouteMapComponent implements AfterViewInit, OnInit {
     });
   }
 
-  private createPopupContentWithTasks(stop: any, tasksResponse: CompanyTasksResponse): string {
-    const tasksList = tasksResponse.tasks.map((task: CompanyTask, index: number) => `
+  private createPopupContentWithTasks(stop: any, tasksResponse: CompanyTasksResponse, pointIndex: number): string {
+    const isCurrentPoint = pointIndex === this.activePointIndex();
+    const isCompleted = this.completedPoints().has(pointIndex);
+    const completedTaskIds = this.pointTasksCompletion().get(pointIndex) || new Set<string>();
+    const allTasksCompleted = tasksResponse.tasks.length > 0 && completedTaskIds.size === tasksResponse.tasks.length;
+
+    const tasksList = tasksResponse.tasks.map((task: CompanyTask, index: number) => {
+      const isChecked = completedTaskIds.has(task.id);
+      return `
       <li>
         <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-          <input type="checkbox" id="popup-task-${task.id}" style="cursor: pointer;">
-          <span>${task.task_description} (${task.estimated_time_mins} min)</span>
+          <input type="checkbox" id="popup-task-${task.id}" 
+                 data-task-id="${task.id}" 
+                 data-point-index="${pointIndex}" 
+                 ${isChecked ? 'checked' : ''} 
+                 ${!isCurrentPoint || isCompleted ? 'disabled' : ''}
+                 style="cursor: ${isCurrentPoint && !isCompleted ? 'pointer' : 'not-allowed'};">
+          <span style="${isChecked ? 'text-decoration: line-through; color: #999;' : ''}">${task.task_description} (${task.estimated_time_mins} min)</span>
         </label>
       </li>
-    `).join('');
+    `;
+    }).join('');
+
+    const nextPointButton = isCurrentPoint && !isCompleted && allTasksCompleted ? `
+      <button id="next-point-btn" 
+              data-point-index="${pointIndex}"
+              style="background: #4CAF50; color: white; border: none; padding: 10px 20px; border-radius: 4px; cursor: pointer; font-size: 14px; font-weight: 600; width: 100%; margin-top: 10px;">
+        Siguiente Punto
+      </button>
+    ` : '';
+
+    console.log('Next point button should show:', isCurrentPoint && !isCompleted && allTasksCompleted);
+
+    const statusBadge = isCompleted 
+      ? '<span style="background: #4CAF50; color: white; padding: 4px 8px; border-radius: 4px; font-size: 12px;">Completado</span>'
+      : isCurrentPoint 
+        ? '<span style="background: #2196F3; color: white; padding: 4px 8px; border-radius: 4px; font-size: 12px;">En curso</span>'
+        : '<span style="background: #9E9E9E; color: white; padding: 4px 8px; border-radius: 4px; font-size: 12px;">Bloqueado</span>';
 
     return `
       <div class="popup-content">
-        <h3>${stop.customer_name}</h3>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+          <h3 style="margin: 0;">${stop.customer_name}</h3>
+          ${statusBadge}
+        </div>
         <p><strong>Código:</strong> ${stop.code}</p>
         <p><strong>Categoría:</strong> ${stop.category_display_name}</p>
         <p><strong>Duración estimada:</strong> ${stop.visit_duration_minutes} min</p>
         <p><strong>Total de tareas:</strong> ${tasksResponse.total_tasks}</p>
         <p><strong>Tiempo estimado total:</strong> ${tasksResponse.total_estimated_time_mins} min</p>
+        <p><strong>Progreso:</strong> ${completedTaskIds.size}/${tasksResponse.tasks.length} tareas completadas</p>
         <h4>Tareas:</h4>
         <ul style="list-style: none; padding: 0;">${tasksList}</ul>
+        ${nextPointButton}
       </div>
     `;
+  }
+
+  private attachPopupEventListeners(marker: any, pointIndex: number, tasksResponse: CompanyTasksResponse): void {
+    const popupElement = marker.getPopup().getElement();
+    if (!popupElement) return;
+
+    // Attach checkbox change listeners
+    popupElement.querySelectorAll('input[type="checkbox"]').forEach((checkbox: HTMLInputElement) => {
+      checkbox.addEventListener('change', (e) => {
+        const taskId = (e.target as HTMLInputElement).dataset['taskId'];
+        const pointIdx = parseInt((e.target as HTMLInputElement).dataset['pointIndex'] || '0');
+        const isChecked = (e.target as HTMLInputElement).checked;
+
+        console.log('Checkbox changed:', taskId, isChecked);
+
+        if (taskId) {
+          this.updateTaskCompletion(pointIdx, taskId, isChecked);
+
+          // Refresh popup to show/hide "Siguiente Punto" button
+          const stop = this.routeStops()[pointIdx];
+          if (stop && stop.customer_id) {
+            this.fetchTasksAndUpdatePopup(marker, stop.customer_id, stop, pointIdx);
+          }
+        }
+      });
+    });
+
+    // Attach "Siguiente Punto" button listener
+    const nextPointBtn = popupElement.querySelector('#next-point-btn') as HTMLButtonElement;
+    if (nextPointBtn) {
+      nextPointBtn.addEventListener('click', () => {
+        this.advanceToNextPoint(pointIndex, marker);
+      });
+    }
+  }
+
+  private updateTaskCompletion(pointIndex: number, taskId: string, isChecked: boolean): void {
+    const currentCompletion = this.pointTasksCompletion();
+    const pointTasks = currentCompletion.get(pointIndex) || new Set<string>();
+
+    if (isChecked) {
+      pointTasks.add(taskId);
+    } else {
+      pointTasks.delete(taskId);
+    }
+
+    currentCompletion.set(pointIndex, pointTasks);
+    this.pointTasksCompletion.set(new Map(currentCompletion));
+  }
+
+  private advanceToNextPoint(currentPointIndex: number, marker: any): void {
+    // Mark current point as completed
+    const currentCompleted = new Set(this.completedPoints());
+    currentCompleted.add(currentPointIndex);
+    this.completedPoints.set(currentCompleted);
+
+    // Move to next point
+    const nextPointIndex = currentPointIndex + 1;
+    this.activePointIndex.set(nextPointIndex);
+
+    // Update route segment color to gray
+    // Segment index corresponds to the completed point index
+    this.updateRouteSegmentColor(currentPointIndex);
+
+    // Refresh popup to show new state
+    const stop = this.routeStops()[currentPointIndex];
+    if (stop && stop.customer_id) {
+      this.fetchTasksAndUpdatePopup(marker, stop.customer_id, stop, currentPointIndex);
+    }
+
+    console.log(`Advanced from point ${currentPointIndex} to ${nextPointIndex}`);
+  }
+
+  private updateRouteSegmentColor(segmentIndex: number): void {
+    // Update the route segment at the given index to gray
+    // Segment index corresponds to: segment 0 = point 1 → point 2, segment 1 = point 2 → point 3, etc.
+    console.log(`Updating route segment ${segmentIndex} color to gray`);
+
+    if (segmentIndex < this.routeSegmentsPolylines.length) {
+      const segmentPolyline = this.routeSegmentsPolylines[segmentIndex];
+      if (segmentPolyline) {
+        segmentPolyline.setStyle({
+          color: '#9E9E9E', // Gray color for completed segments
+          weight: 4,
+          opacity: 0.7
+        });
+        console.log(`Segment ${segmentIndex} color updated to gray`);
+      }
+    }
   }
 
   private createPopupContent(stop: any): string {
@@ -414,86 +543,80 @@ export class RouteMapComponent implements AfterViewInit, OnInit {
   private async drawRoute(origin: any, waypoints: any[]): Promise<void> {
     if (!this.map || typeof L === 'undefined') return;
 
-    console.log('=== OSRM REQUEST ===');
-    console.log('Origin:', origin);
-    console.log('Waypoints count:', waypoints.length);
-
     // Remove duplicate waypoints
     const uniqueWaypoints = this.removeDuplicateWaypoints(waypoints);
-    console.log('Unique waypoints count:', uniqueWaypoints.length);
 
-    // Build coordinates string for OSRM (single request with all waypoints)
-    const coords = [
-      `${origin.lng},${origin.lat}`,
-      ...uniqueWaypoints.map(wp => `${wp.lng},${wp.lat}`)
-    ].join(';');
+    // Draw individual route segments using OSRM legs
+    await this.drawRouteSegments(origin, uniqueWaypoints);
 
-    console.log('OSRM URL:', `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=polyline`);
+    // Add direction arrows at waypoints to show order
+    // Calculate total coords from all segments for arrow placement
+    const allCoords: number[][] = [];
+    this.routeSegmentsPolylines.forEach(polyline => {
+      const latlngs = polyline.getLatLngs();
+      latlngs.forEach((latlng: any) => {
+        allCoords.push([latlng.lat, latlng.lng]);
+      });
+    });
 
-    try {
-      const response = await this.routeMapService.getRoute(coords).toPromise();
+    if (allCoords.length > 0) {
+      this.addDirectionArrowsAtWaypoints(allCoords, waypoints.length);
+    }
+  }
 
-      console.log('=== OSRM RESPONSE ===');
-      console.log('Response:', response);
+  private async drawRouteSegments(origin: any, waypoints: any[]): Promise<void> {
+    // Create all points including origin
+    const allPoints = [origin, ...waypoints];
 
-      if (response && response.routes && response.routes.length > 0) {
-        const route = response.routes[0];
-        const decodedCoords = this.routeMapService.decodePolyline(route.geometry);
+    // For each segment between consecutive points, make an individual OSRM request
+    for (let i = 0; i < allPoints.length - 1; i++) {
+      const from = allPoints[i];
+      const to = allPoints[i + 1];
 
-        console.log('=== DECODED COORDINATES ===');
-        console.log('Decoded coords length:', decodedCoords.length);
-        console.log('First coord [lat, lng]:', decodedCoords[0]);
-        console.log('Last coord [lat, lng]:', decodedCoords[decodedCoords.length - 1]);
+      const coords = `${from.lng},${from.lat};${to.lng},${to.lat}`;
+      const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=polyline`;
 
-        // Validate first few coordinates
-        console.log('First 3 coordinates:', decodedCoords.slice(0, 3));
+      try {
+        const response = await this.routeMapService.getRoute(coords).toPromise();
 
-        // Draw solid blue route line with specified style
-        this.routeLine = L.polyline(decodedCoords, {
+        if (response && response.routes && response.routes.length > 0) {
+          const route = response.routes[0];
+          const decodedCoords = this.routeMapService.decodePolyline(route.geometry);
+
+          // Create polyline for this segment
+          const segmentPolyline = L.polyline(decodedCoords, {
+            color: '#1976D2',
+            weight: 4,
+            opacity: 1,
+            smoothFactor: 1
+          } as any).addTo(this.map!);
+
+          segmentPolyline.bringToFront();
+          this.routeSegmentsPolylines.push(segmentPolyline);
+
+          console.log(`Segment ${i} (${i + 1} → ${i + 2}) drawn with ${decodedCoords.length} coords`);
+        }
+      } catch (error) {
+        console.error(`Error drawing segment ${i}:`, error);
+
+        // Fallback: draw straight line for this segment
+        const straightLineCoords = [
+          [from.lat, from.lng],
+          [to.lat, to.lng]
+        ];
+
+        const segmentPolyline = L.polyline(straightLineCoords as [number, number][], {
           color: '#1976D2',
           weight: 4,
-          opacity: 1,
-          smoothFactor: 1
+          opacity: 1
         } as any).addTo(this.map!);
 
-        console.log('=== POLYLINE ADDED ===');
-        console.log('Route line object:', this.routeLine);
-        console.log('Route line bounds:', this.routeLine.getBounds());
-
-        // Bring route line to front to ensure visibility
-        this.routeLine.bringToFront();
-        console.log('Route line brought to front');
-
-        // Add direction arrows at waypoints to show order (1->2, 2->3, 3->4, etc)
-        this.addDirectionArrowsAtWaypoints(decodedCoords, waypoints.length);
-
-        // Calculate actual distance from route
-        const actualDistance = this.routeMapService.calculateDistanceFromCoords(decodedCoords);
-        console.log('Route distance:', actualDistance.toFixed(2), 'km');
-      } else {
-        console.log('No routes in OSRM response');
+        segmentPolyline.bringToFront();
+        this.routeSegmentsPolylines.push(segmentPolyline);
       }
-    } catch (error) {
-      console.error('Error drawing route:', error);
-
-      // Fallback: draw straight lines between waypoints (no dashed lines)
-      const allPoints = [
-        [origin.lat, origin.lng],
-        ...uniqueWaypoints.map(wp => [wp.lat, wp.lng])
-      ];
-
-      console.log('=== FALLBACK: STRAIGHT LINES ===');
-      console.log('Points count:', allPoints.length);
-
-      this.routeLine = L.polyline(allPoints as [number, number][], {
-        color: '#1976D2',
-        weight: 8,
-        opacity: 1
-      } as any).addTo(this.map!);
-
-      this.routeLine.bringToFront();
-      console.log('Fallback route line added and brought to front');
     }
+
+    console.log(`Total segments drawn: ${this.routeSegmentsPolylines.length}`);
   }
 
   private addDirectionArrowsAtWaypoints(coords: number[][], waypointCount: number): void {
