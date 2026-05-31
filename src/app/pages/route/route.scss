@@ -1,0 +1,174 @@
+.route-container {
+  padding: 20px;
+  max-width: 800px;
+  margin: 0 auto;
+  height: 100%;
+  overflow-y: auto;
+}
+
+.route-header {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.back-btn {
+  background: none;
+  border: none;
+  color: var(--mat-sys-primary);
+  cursor: pointer;
+  font-size: 16px;
+  padding: 10px 0;
+  width: 100%;
+  text-align: left;
+
+  span {
+    font-weight: 500;
+  }
+}
+
+.route-header h1 {
+  color: var(--mat-sys-primary);
+  margin: 10px 0;
+}
+
+.progress-bar {
+  width: 100%;
+  height: 8px;
+  background: var(--mat-sys-surface-container);
+  border-radius: 4px;
+  overflow: hidden;
+  margin: 15px 0;
+}
+
+.progress-fill {
+  height: 100%;
+  background: var(--mat-sys-primary);
+  transition: width 0.3s ease;
+}
+
+.progress-text {
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+  margin: 5px 0;
+}
+
+.loading {
+  text-align: center;
+  padding: 40px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.route-summary,
+.route-completed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px 0;
+}
+
+.summary-card,
+.completed-card {
+  background: var(--mat-sys-surface-container);
+  padding: 30px;
+  border-radius: 12px;
+  width: 100%;
+  max-width: 500px;
+  text-align: center;
+}
+
+.summary-card h2,
+.completed-card h2 {
+  color: var(--mat-sys-primary);
+  margin-bottom: 20px;
+}
+
+.summary-card p,
+.completed-card p {
+  margin: 12px 0;
+  color: var(--mat-sys-on-surface);
+  font-size: 16px;
+}
+
+.start-btn,
+.home-btn {
+  background-color: var(--mat-sys-primary);
+  color: var(--mat-sys-on-primary);
+  border: none;
+  padding: 16px 32px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 18px;
+  font-weight: 600;
+  margin-top: 20px;
+  width: 100%;
+  max-width: 300px;
+}
+
+.start-btn:hover,
+.home-btn:hover {
+  opacity: 0.9;
+}
+
+.customer-detail {
+  padding: 10px 0;
+}
+
+.customer-card {
+  background: var(--mat-sys-surface-container);
+  padding: 25px;
+  border-radius: 12px;
+  margin-bottom: 20px;
+}
+
+.customer-card h2 {
+  color: var(--mat-sys-primary);
+  margin: 0 0 20px 0;
+  font-size: 24px;
+}
+
+.customer-info p {
+  margin: 12px 0;
+  color: var(--mat-sys-on-surface);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.route-actions {
+  display: flex;
+  gap: 15px;
+  justify-content: space-between;
+}
+
+.prev-btn,
+.next-btn {
+  flex: 1;
+  padding: 14px 20px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 500;
+  border: none;
+}
+
+.prev-btn {
+  background-color: var(--mat-sys-surface-container);
+  color: var(--mat-sys-on-surface);
+}
+
+.prev-btn:hover:not(:disabled) {
+  opacity: 0.8;
+}
+
+.prev-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.next-btn {
+  background-color: var(--mat-sys-primary);
+  color: var(--mat-sys-on-primary);
+}
+
+.next-btn:hover {
+  opacity: 0.9;
+}

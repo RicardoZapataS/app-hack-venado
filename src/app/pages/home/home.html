@@ -10,5 +10,34 @@
     </div>
   }
 
-  <button (click)="logout()">Cerrar Sesión</button>
+  <div class="route-section">
+    <h2>Ruta del Día</h2>
+    
+    @if (isLoading()) {
+      <p>Cargando ruta...</p>
+    } @else if (customers().length === 0) {
+      <p>No hay clientes para hoy</p>
+    } @else {
+      <div class="customer-info">
+        <p><strong>Total de clientes:</strong> {{ dailyRoute()?.total_customers }}</p>
+      </div>
+      
+      <div class="customers-list">
+        @for (customer of customers(); track customer.id) {
+          <div class="customer-card">
+            <h3>{{ customer.name }}</h3>
+            <p><strong>Código:</strong> {{ customer.code }}</p>
+            <p><strong>Categoría:</strong> {{ customer.category }}</p>
+            <p><strong>Mercado:</strong> {{ customer.market }}</p>
+            <p><strong>Duración visita:</strong> {{ customer.visit_duration_minutes }} min</p>
+            <p><strong>Coordenadas:</strong> {{ customer.latitude }}, {{ customer.longitude }}</p>
+          </div>
+        }
+      </div>
+      
+      <button class="start-route-btn" (click)="startRoute()">Iniciar Ruta</button>
+    }
+  </div>
+
+  <button class="logout-btn" (click)="logout()">Cerrar Sesión</button>
 </div>

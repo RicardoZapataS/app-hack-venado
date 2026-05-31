@@ -21,11 +21,38 @@ export interface LoginResponse {
   user: User;
 }
 
+export interface Customer {
+  id: string;
+  code: string;
+  name: string;
+  category: string;
+  market: string;
+  latitude: number;
+  longitude: number;
+  visit_duration_minutes: number;
+}
+
+export interface Merchandiser {
+  id: string;
+  name: string;
+}
+
+export interface DailyRoute {
+  merchandiser: Merchandiser;
+  day_of_week: number;
+  total_customers: number;
+  customers: Customer[];
+}
+
 @Injectable({
   providedIn: 'root'
 })
 export class AuthService extends ApiService {
   login(credentials: LoginRequest): Observable<LoginResponse> {
     return this.post<LoginResponse>('/auth/login', credentials);
+  }
+
+  getDailyRoute(userId: string): Observable<DailyRoute> {
+    return this.get<DailyRoute>(`/ruta-dia/${userId}`);
   }
 }

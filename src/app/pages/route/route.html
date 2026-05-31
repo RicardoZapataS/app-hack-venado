@@ -1,0 +1,59 @@
+<div class="route-container">
+  <div class="route-header">
+    <button class="back-btn" (click)="goHome()">
+      <span>← Volver</span>
+    </button>
+    <h1>Ruta del Día</h1>
+    <div class="progress-bar">
+      <div class="progress-fill" [style.width.%]="progress"></div>
+    </div>
+    <p class="progress-text">{{ currentCustomerIndex() + 1 }} de {{ customers().length }} clientes</p>
+  </div>
+
+  @if (isLoading()) {
+    <div class="loading">
+      <p>Cargando ruta...</p>
+    </div>
+  } @else if (!isRouteStarted()) {
+    <div class="route-summary">
+      <div class="summary-card">
+        <h2>Resumen de la Ruta</h2>
+        <p><strong>Total de clientes:</strong> {{ dailyRoute()?.total_customers }}</p>
+        <p><strong>Merchandiser:</strong> {{ dailyRoute()?.merchandiser?.name }}</p>
+        <p><strong>Día:</strong> {{ dailyRoute()?.day_of_week }}</p>
+      </div>
+      
+      <button class="start-btn" (click)="startRoute()">Comenzar Ruta</button>
+    </div>
+  } @else if (isRouteCompleted()) {
+    <div class="route-completed">
+      <div class="completed-card">
+        <h2>¡Ruta Completada!</h2>
+        <p>Has visitado todos los {{ customers().length }} clientes.</p>
+        <button class="home-btn" (click)="goHome()">Volver al Inicio</button>
+      </div>
+    </div>
+  } @else if (currentCustomer()) {
+    <div class="customer-detail">
+      <div class="customer-card">
+        <h2>{{ currentCustomer().name }}</h2>
+        <div class="customer-info">
+          <p><strong>Código:</strong> {{ currentCustomer().code }}</p>
+          <p><strong>Categoría:</strong> {{ currentCustomer().category }}</p>
+          <p><strong>Mercado:</strong> {{ currentCustomer().market }}</p>
+          <p><strong>Duración estimada:</strong> {{ currentCustomer().visit_duration_minutes }} minutos</p>
+          <p><strong>Coordenadas:</strong> {{ currentCustomer().latitude }}, {{ currentCustomer().longitude }}</p>
+        </div>
+      </div>
+
+      <div class="route-actions">
+        <button class="prev-btn" (click)="previousCustomer()" [disabled]="currentCustomerIndex() === 0">
+          ← Anterior
+        </button>
+        <button class="next-btn" (click)="nextCustomer()">
+          {{ currentCustomerIndex() === customers().length - 1 ? 'Finalizar' : 'Siguiente' }} →
+        </button>
+      </div>
+    </div>
+  }
+</div>

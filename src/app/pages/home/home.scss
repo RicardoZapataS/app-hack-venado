@@ -2,11 +2,18 @@
   padding: 20px;
   max-width: 800px;
   margin: 0 auto;
+  height: 100%;
+  overflow-y: auto;
 }
 
 h1 {
   color: var(--mat-sys-primary);
   margin-bottom: 20px;
+}
+
+h2 {
+  color: var(--mat-sys-primary);
+  margin-bottom: 15px;
 }
 
 .user-info {
@@ -21,7 +28,66 @@ h1 {
   font-size: 16px;
 }
 
-button {
+.route-section {
+  background: var(--mat-sys-surface-container);
+  padding: 20px;
+  border-radius: 8px;
+  margin-bottom: 20px;
+  max-height: calc(100vh - 400px);
+  overflow-y: auto;
+}
+
+.customer-info {
+  background: var(--mat-sys-surface);
+  padding: 15px;
+  border-radius: 6px;
+  margin-bottom: 15px;
+}
+
+.customer-info p {
+  margin: 8px 0;
+  color: var(--mat-sys-on-surface);
+}
+
+.customers-list {
+  margin-bottom: 20px;
+}
+
+.customer-card {
+  background: var(--mat-sys-surface);
+  padding: 15px;
+  border-radius: 6px;
+  margin-bottom: 10px;
+  border-left: 4px solid var(--mat-sys-primary);
+}
+
+.customer-card h3 {
+  margin: 0 0 10px 0;
+  color: var(--mat-sys-on-surface);
+}
+
+.customer-card p {
+  margin: 5px 0;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.start-route-btn {
+  background-color: var(--mat-sys-primary);
+  color: var(--mat-sys-on-primary);
+  border: none;
+  padding: 12px 24px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 500;
+  width: 100%;
+}
+
+.start-route-btn:hover {
+  opacity: 0.9;
+}
+
+.logout-btn {
   background-color: var(--mat-sys-error);
   color: var(--mat-sys-on-error);
   border: none;
@@ -31,6 +97,6 @@ button {
   font-size: 16px;
 }
 
-button:hover {
+.logout-btn:hover {
   opacity: 0.9;
 }
