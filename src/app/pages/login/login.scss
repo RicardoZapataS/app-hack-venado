@@ -1,5 +1,6 @@
 .login-container {
   display: flex;
+  flex-direction: column;
   justify-content: center;
   align-items: center;
   min-height: 100%;
@@ -22,4 +23,8 @@ mat-form-field {
 
 button {
   margin-top: 16px;
+}
+
+:ng-deep .mat-mdc-card-header {
+  justify-content: center;
 }

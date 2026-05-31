@@ -11,6 +11,18 @@ import { RouteMapData, RouteMapService } from '../../services/route-map.interfac
 import { ApiService } from '../../services/api.service';
 import { CompanyTasksResponse, CompanyTask } from '../../interfaces/company-tasks.interface';
 
+// Task execution interface for tracking task progress with evidence
+interface TaskExecution {
+  task_id: string;
+  started: boolean;
+  completed: boolean;
+  started_at?: string;
+  completed_at?: string;
+  start_photo_url?: string;
+  end_photo_url?: string;
+  observations?: string;
+}
+
 // Declare global L variable for TypeScript
 declare let L: any;
 
@@ -37,15 +49,29 @@ export class RouteMapComponent implements AfterViewInit, OnInit {
   // Route flow state signals
   private readonly activePointIndex = signal(0);
   private readonly completedPoints = signal<Set<number>>(new Set<number>());
-  private readonly pointTasksCompletion = signal<Map<number, Set<string>>>(new Map<number, Set<string>>());
+  private readonly pointTasksExecution = signal<Map<number, Map<string, TaskExecution>>>(new Map<number, Map<string, TaskExecution>>());
   private readonly routeSegments = signal<any[]>([]);
 
   // Computed signals
   private readonly isPointEnabled = (index: number) => computed(() => index === this.activePointIndex());
   private readonly isPointCompleted = (index: number) => computed(() => this.completedPoints().has(index));
   private readonly areAllTasksCompleted = (pointIndex: number) => computed(() => {
-    const completion = this.pointTasksCompletion().get(pointIndex);
-    return completion && completion.size > 0; // Will be updated with actual task count
+    const pointExecution = this.pointTasksExecution().get(pointIndex);
+    if (!pointExecution) return false;
+    
+    const tasks = pointExecution.values();
+    const totalTasks = Array.from(tasks).length;
+    let allCompleted = true;
+    let taskIndex = 0;
+    for (const task of tasks) {
+      const isLastTask = taskIndex === totalTasks - 1;
+      if (!this.isTaskFullyCompleted(task, isLastTask)) {
+        allCompleted = false;
+        break;
+      }
+      taskIndex++;
+    }
+    return allCompleted;
   });
 
   readonly routeData = input<RouteMapData | null>(null);
@@ -377,22 +403,130 @@ export class RouteMapComponent implements AfterViewInit, OnInit {
   private createPopupContentWithTasks(stop: any, tasksResponse: CompanyTasksResponse, pointIndex: number): string {
     const isCurrentPoint = pointIndex === this.activePointIndex();
     const isCompleted = this.completedPoints().has(pointIndex);
-    const completedTaskIds = this.pointTasksCompletion().get(pointIndex) || new Set<string>();
-    const allTasksCompleted = tasksResponse.tasks.length > 0 && completedTaskIds.size === tasksResponse.tasks.length;
+    const pointExecution = this.pointTasksExecution().get(pointIndex) || new Map<string, TaskExecution>();
+    const allTasksCompleted = this.areAllTasksCompleted(pointIndex)();
+    const totalTasks = tasksResponse.tasks.length;
 
     const tasksList = tasksResponse.tasks.map((task: CompanyTask, index: number) => {
-      const isChecked = completedTaskIds.has(task.id);
+      const taskExecution = pointExecution.get(task.id);
+      const isTaskStarted = taskExecution?.started || false;
+      const isLastTask = index === totalTasks - 1;
+      const isTaskCompleted = taskExecution ? this.isTaskFullyCompleted(taskExecution, isLastTask) : false;
+      const hasStartPhoto = !!taskExecution?.start_photo_url;
+      const hasEndPhoto = !!taskExecution?.end_photo_url;
+      const hasObservations = !!taskExecution?.observations;
+
       return `
-      <li>
-        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-          <input type="checkbox" id="popup-task-${task.id}" 
-                 data-task-id="${task.id}" 
-                 data-point-index="${pointIndex}" 
-                 ${isChecked ? 'checked' : ''} 
-                 ${!isCurrentPoint || isCompleted ? 'disabled' : ''}
-                 style="cursor: ${isCurrentPoint && !isCompleted ? 'pointer' : 'not-allowed'};">
-          <span style="${isChecked ? 'text-decoration: line-through; color: #999;' : ''}">${task.task_description} (${task.estimated_time_mins} min)</span>
-        </label>
+      <li style="margin-bottom: 16px; padding: 12px; border: 1px solid #e0e0e0; border-radius: 8px; background: #fafafa;">
+        <div style="font-weight: 600; margin-bottom: 8px; color: #333;">
+          ${task.task_description} (${task.estimated_time_mins} min)
+          ${isTaskCompleted ? '<span style="background: #4CAF50; color: white; padding: 2px 6px; border-radius: 4px; font-size: 10px; margin-left: 8px;">Completado</span>' : ''}
+        </div>
+        
+        ${!isLastTask ? `
+          ${!isTaskStarted && !isCompleted && isCurrentPoint ? `
+            <button id="start-task-btn-${task.id}" 
+                    data-task-id="${task.id}" 
+                    data-point-index="${pointIndex}"
+                    style="background: #2196F3; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; margin-bottom: 8px;">
+              Iniciar Tarea
+            </button>
+          ` : ''}
+
+          ${isTaskStarted && !isTaskCompleted && isCurrentPoint ? `
+            <div style="margin-bottom: 8px;">
+              ${hasStartPhoto ? '<span style="color: #4CAF50; font-size: 11px;">✓ Foto de inicio capturada</span>' : ''}
+              <input type="file" id="start-photo-input-${task.id}" 
+                     data-task-id="${task.id}" 
+                     data-point-index="${pointIndex}"
+                     accept="image/*" 
+                     capture="environment"
+                     style="display: none;">
+              ${!hasStartPhoto ? `
+                <button id="capture-start-photo-btn-${task.id}" 
+                        data-task-id="${task.id}" 
+                        data-point-index="${pointIndex}"
+                        style="background: #FF9800; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; margin-right: 4px;">
+                  Capturar Foto Inicio
+                </button>
+              ` : ''}
+            </div>
+            
+            ${hasStartPhoto ? `
+              <div style="margin-bottom: 8px;">
+                <input type="file" id="end-photo-input-${task.id}" 
+                       data-task-id="${task.id}" 
+                       data-point-index="${pointIndex}"
+                       accept="image/*" 
+                       capture="environment"
+                       style="display: none;">
+                ${!hasEndPhoto ? `
+                  <button id="capture-end-photo-btn-${task.id}" 
+                          data-task-id="${task.id}" 
+                          data-point-index="${pointIndex}"
+                          style="background: #FF9800; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; margin-right: 4px;">
+                    Capturar Foto Final
+                  </button>
+                ` : '<span style="color: #4CAF50; font-size: 11px;">✓ Foto final capturada</span>'}
+              </div>
+            ` : ''}
+
+            ${hasStartPhoto && hasEndPhoto ? `
+              <div style="margin-bottom: 8px;">
+                <button id="finish-task-btn-${task.id}" 
+                        data-task-id="${task.id}" 
+                        data-point-index="${pointIndex}"
+                        style="background: #4CAF50; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 12px;">
+                  Finalizar Tarea
+                </button>
+              </div>
+            ` : ''}
+          ` : ''}
+
+          ${isTaskCompleted && taskExecution ? `
+            <div style="font-size: 11px; color: #666;">
+              <div>Inicio: ${taskExecution.started_at}</div>
+              <div>Fin: ${taskExecution.completed_at}</div>
+            </div>
+          ` : ''}
+        ` : `
+          ${!isTaskStarted && !isCompleted && isCurrentPoint ? `
+            <button id="start-task-btn-${task.id}" 
+                    data-task-id="${task.id}" 
+                    data-point-index="${pointIndex}"
+                    style="background: #2196F3; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; margin-bottom: 8px;">
+              Iniciar Tarea
+            </button>
+          ` : ''}
+
+          ${isTaskStarted && !isTaskCompleted && isCurrentPoint ? `
+            <div style="margin-bottom: 8px;">
+              <textarea id="observations-input-${task.id}" 
+                        data-task-id="${task.id}" 
+                        data-point-index="${pointIndex}"
+                        placeholder="Observaciones obligatorias..."
+                        rows="2"
+                        style="width: 100%; padding: 6px; border: 1px solid #ccc; border-radius: 4px; font-size: 12px; resize: vertical;"
+                        ${hasObservations ? '' : 'required'}>${hasObservations ? taskExecution.observations : ''}</textarea>
+              ${!hasObservations ? `
+                <button id="save-observations-btn-${task.id}" 
+                        data-task-id="${task.id}" 
+                        data-point-index="${pointIndex}"
+                        style="background: #4CAF50; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; margin-top: 4px;">
+                  Guardar Observaciones
+                </button>
+              ` : '<span style="color: #4CAF50; font-size: 11px;">✓ Observaciones guardadas</span>'}
+            </div>
+          ` : ''}
+
+          ${isTaskCompleted && taskExecution ? `
+            <div style="font-size: 11px; color: #666;">
+              <div>Inicio: ${taskExecution.started_at}</div>
+              <div>Fin: ${taskExecution.completed_at}</div>
+              <div>Observaciones: ${taskExecution.observations}</div>
+            </div>
+          ` : ''}
+        `}
       </li>
     `;
     }).join('');
@@ -405,8 +539,6 @@ export class RouteMapComponent implements AfterViewInit, OnInit {
       </button>
     ` : '';
 
-    console.log('Next point button should show:', isCurrentPoint && !isCompleted && allTasksCompleted);
-
     const statusBadge = isCompleted 
       ? '<span style="background: #4CAF50; color: white; padding: 4px 8px; border-radius: 4px; font-size: 12px;">Completado</span>'
       : isCurrentPoint 
@@ -414,7 +546,7 @@ export class RouteMapComponent implements AfterViewInit, OnInit {
         : '<span style="background: #9E9E9E; color: white; padding: 4px 8px; border-radius: 4px; font-size: 12px;">Bloqueado</span>';
 
     return `
-      <div class="popup-content">
+      <div class="popup-content" style="max-width: 82ch; max-height: 500px; overflow-y: auto;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
           <h3 style="margin: 0;">${stop.customer_name}</h3>
           ${statusBadge}
@@ -424,9 +556,73 @@ export class RouteMapComponent implements AfterViewInit, OnInit {
         <p><strong>Duración estimada:</strong> ${stop.visit_duration_minutes} min</p>
         <p><strong>Total de tareas:</strong> ${tasksResponse.total_tasks}</p>
         <p><strong>Tiempo estimado total:</strong> ${tasksResponse.total_estimated_time_mins} min</p>
-        <p><strong>Progreso:</strong> ${completedTaskIds.size}/${tasksResponse.tasks.length} tareas completadas</p>
+        <p><strong>Progreso:</strong> ${pointExecution.size}/${tasksResponse.tasks.length} tareas iniciadas</p>
         <h4>Tareas:</h4>
         <ul style="list-style: none; padding: 0;">${tasksList}</ul>
+        
+        ${allTasksCompleted ? `
+          <div style="margin-top: 20px; padding: 16px; background: #f5f5f5; border-radius: 8px; border: 2px solid #4CAF50;">
+            <h4 style="margin: 0 0 10px 0; color: #4CAF50; text-align: center;">DEMO IA KRIS / GRUPO VENADO</h4>
+            <p style="font-size: 11px; color: #666; text-align: center; margin: 0 0 15px 0;">Simulacion visual para hackaton. No usa un modelo entrenado real.</p>
+            
+            <h5 style="margin: 15px 0 10px 0; color: #333;">SIMULACION DE VALIDACION IA - PARETO - KRIS / GRUPO VENADO</h5>
+            
+            <div style="display: flex; gap: 10px; margin-bottom: 15px;">
+              <div style="flex: 1;">
+                <h6 style="margin: 0 0 8px 0; font-size: 12px; color: #666;">IMAGEN ANTES</h6>
+                <img src="/assets/ia_result.jpeg" alt="Imagen antes" style="width: 100%; border-radius: 4px; margin-bottom: 8px;">
+                <div style="font-size: 11px; color: #333;">
+                  <div><strong>Producto KRIS detectado:</strong> Si</div>
+                  <div><strong>Score KRIS:</strong> 58</div>
+                  <div><strong>Valla POP detectada:</strong> No</div>
+                  <div><strong>Score POP:</strong> 0</div>
+                  <div><strong>Ordenamiento:</strong> MEDIO</div>
+                  <div><strong>Score orden:</strong> 42</div>
+                  <div><strong>Reposicion necesaria:</strong> Si</div>
+                  <div><strong>Cumplimiento:</strong> 42%</div>
+                  <div><strong>Tiempo estimado:</strong> 18 min</div>
+                  <div style="margin-top: 8px; color: #666;"><strong>Observacion:</strong> Se detectan productos KRIS, pero la gondola presenta espacios vacios, bajo ordenamiento y ausencia de material POP.</div>
+                </div>
+              </div>
+              
+              <div style="flex: 1;">
+                <h6 style="margin: 0 0 8px 0; font-size: 12px; color: #666;">IMAGEN DESPUES</h6>
+                <img src="/assets/ia_result2.jpeg" alt="Imagen después" style="width: 100%; border-radius: 4px; margin-bottom: 8px;">
+                <div style="font-size: 11px; color: #333;">
+                  <div><strong>Producto KRIS detectado:</strong> Si</div>
+                  <div><strong>Score KRIS:</strong> 88</div>
+                  <div><strong>Valla POP detectada:</strong> Si</div>
+                  <div><strong>Score POP:</strong> 89</div>
+                  <div><strong>Ordenamiento:</strong> ALTO</div>
+                  <div><strong>Score orden:</strong> 83</div>
+                  <div><strong>Reposicion necesaria:</strong> No</div>
+                  <div><strong>Cumplimiento:</strong> 91%</div>
+                  <div><strong>Tiempo estimado:</strong> 5 min</div>
+                  <div style="margin-top: 8px; color: #666;"><strong>Observacion:</strong> Se detecta reposicion de productos KRIS, material POP visible y mejor ordenamiento de gondola.</div>
+                </div>
+              </div>
+            </div>
+            
+            <h5 style="margin: 15px 0 10px 0; font-size: 12px; color: #333;">COMPARACION</h5>
+            <div style="font-size: 11px; color: #333; background: white; padding: 10px; border-radius: 4px; margin-bottom: 15px;">
+              <div><strong>Tiempo estimado antes:</strong> 30 min</div>
+              <div><strong>Tiempo real:</strong> 25 min</div>
+              <div><strong>Mejora de cumplimiento:</strong> +49 puntos</div>
+              <div><strong>Mejora porcentual:</strong> +16.7% (30/25)</div>
+              <div><strong>Mejora de ordenamiento:</strong> +41 puntos</div>
+              <div><strong>POP agregado:</strong> Si</div>
+              <div><strong>Reposicion completada:</strong> Si</div>
+              <div><strong>Validaciones cumplidas:</strong> 3/3</div>
+            </div>
+            
+            <h5 style="margin: 15px 0 10px 0; font-size: 12px; color: #333;">RESULTADO GENERAL</h5>
+            <div style="background: #4CAF50; color: white; padding: 10px; border-radius: 4px;">
+              <div><strong>Estado:</strong> APROBADO</div>
+              <div style="margin-top: 5px;"><strong>Conclusion:</strong> La evidencia visual simulada muestra mejora en presencia de producto, ordenamiento y material POP.</div>
+            </div>
+          </div>
+        ` : ''}
+        
         ${nextPointButton}
       </div>
     `;
@@ -436,25 +632,67 @@ export class RouteMapComponent implements AfterViewInit, OnInit {
     const popupElement = marker.getPopup().getElement();
     if (!popupElement) return;
 
-    // Attach checkbox change listeners
-    popupElement.querySelectorAll('input[type="checkbox"]').forEach((checkbox: HTMLInputElement) => {
-      checkbox.addEventListener('change', (e) => {
-        const taskId = (e.target as HTMLInputElement).dataset['taskId'];
-        const pointIdx = parseInt((e.target as HTMLInputElement).dataset['pointIndex'] || '0');
-        const isChecked = (e.target as HTMLInputElement).checked;
+    const totalTasks = tasksResponse.tasks.length;
 
-        console.log('Checkbox changed:', taskId, isChecked);
+    // Attach "Start Task" button listeners
+    tasksResponse.tasks.forEach((task: CompanyTask, index: number) => {
+      const isLastTask = index === totalTasks - 1;
+      const startTaskBtn = popupElement.querySelector(`#start-task-btn-${task.id}`) as HTMLButtonElement;
+      if (startTaskBtn) {
+        startTaskBtn.addEventListener('click', () => {
+          this.startTask(pointIndex, task.id, marker);
+        });
+      }
 
-        if (taskId) {
-          this.updateTaskCompletion(pointIdx, taskId, isChecked);
-
-          // Refresh popup to show/hide "Siguiente Punto" button
-          const stop = this.routeStops()[pointIdx];
-          if (stop && stop.customer_id) {
-            this.fetchTasksAndUpdatePopup(marker, stop.customer_id, stop, pointIdx);
-          }
+      // For regular tasks (not last): attach photo capture listeners
+      if (!isLastTask) {
+        const captureStartPhotoBtn = popupElement.querySelector(`#capture-start-photo-btn-${task.id}`) as HTMLButtonElement;
+        const startPhotoInput = popupElement.querySelector(`#start-photo-input-${task.id}`) as HTMLInputElement;
+        if (captureStartPhotoBtn && startPhotoInput) {
+          captureStartPhotoBtn.addEventListener('click', () => {
+            startPhotoInput.click();
+          });
+          startPhotoInput.addEventListener('change', (e) => {
+            const file = (e.target as HTMLInputElement).files?.[0];
+            if (file) {
+              this.captureStartPhoto(pointIndex, task.id, file, marker);
+            }
+          });
         }
-      });
+
+        const captureEndPhotoBtn = popupElement.querySelector(`#capture-end-photo-btn-${task.id}`) as HTMLButtonElement;
+        const endPhotoInput = popupElement.querySelector(`#end-photo-input-${task.id}`) as HTMLInputElement;
+        if (captureEndPhotoBtn && endPhotoInput) {
+          captureEndPhotoBtn.addEventListener('click', () => {
+            endPhotoInput.click();
+          });
+          endPhotoInput.addEventListener('change', (e) => {
+            const file = (e.target as HTMLInputElement).files?.[0];
+            if (file) {
+              this.captureEndPhoto(pointIndex, task.id, file, marker);
+            }
+          });
+        }
+
+        const finishTaskBtn = popupElement.querySelector(`#finish-task-btn-${task.id}`) as HTMLButtonElement;
+        if (finishTaskBtn) {
+          finishTaskBtn.addEventListener('click', () => {
+            this.finishTask(pointIndex, task.id, marker);
+          });
+        }
+      } else {
+        // For last task: attach observations listener
+        const saveObservationsBtn = popupElement.querySelector(`#save-observations-btn-${task.id}`) as HTMLButtonElement;
+        const observationsInput = popupElement.querySelector(`#observations-input-${task.id}`) as HTMLTextAreaElement;
+        if (saveObservationsBtn && observationsInput) {
+          saveObservationsBtn.addEventListener('click', () => {
+            const observations = observationsInput.value.trim();
+            if (observations) {
+              this.saveObservations(pointIndex, task.id, observations, marker);
+            }
+          });
+        }
+      }
     });
 
     // Attach "Siguiente Punto" button listener
@@ -466,18 +704,118 @@ export class RouteMapComponent implements AfterViewInit, OnInit {
     }
   }
 
-  private updateTaskCompletion(pointIndex: number, taskId: string, isChecked: boolean): void {
-    const currentCompletion = this.pointTasksCompletion();
-    const pointTasks = currentCompletion.get(pointIndex) || new Set<string>();
+  // Task execution flow methods
+  private startTask(pointIndex: number, taskId: string, marker: any): void {
+    const currentExecution = new Map(this.pointTasksExecution());
+    const pointTasks = currentExecution.get(pointIndex) || new Map<string, TaskExecution>();
 
-    if (isChecked) {
-      pointTasks.add(taskId);
-    } else {
-      pointTasks.delete(taskId);
+    const taskExecution: TaskExecution = {
+      task_id: taskId,
+      started: true,
+      completed: false,
+      started_at: new Date().toISOString()
+    };
+
+    pointTasks.set(taskId, taskExecution);
+    currentExecution.set(pointIndex, pointTasks);
+    this.pointTasksExecution.set(currentExecution);
+
+    // Refresh popup to show updated state
+    const stop = this.routeStops()[pointIndex];
+    if (stop && stop.customer_id) {
+      this.fetchTasksAndUpdatePopup(marker, stop.customer_id, stop, pointIndex);
     }
+  }
 
-    currentCompletion.set(pointIndex, pointTasks);
-    this.pointTasksCompletion.set(new Map(currentCompletion));
+  private captureStartPhoto(pointIndex: number, taskId: string, file: File, marker: any): void {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const photoUrl = e.target?.result as string;
+
+      const currentExecution = new Map(this.pointTasksExecution());
+      const pointTasks = currentExecution.get(pointIndex);
+      if (pointTasks) {
+        const taskExecution = pointTasks.get(taskId);
+        if (taskExecution) {
+          taskExecution.start_photo_url = photoUrl;
+          currentExecution.set(pointIndex, pointTasks);
+          this.pointTasksExecution.set(currentExecution);
+
+          // Refresh popup to show updated state
+          const stop = this.routeStops()[pointIndex];
+          if (stop && stop.customer_id) {
+            this.fetchTasksAndUpdatePopup(marker, stop.customer_id, stop, pointIndex);
+          }
+        }
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
+  private captureEndPhoto(pointIndex: number, taskId: string, file: File, marker: any): void {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const photoUrl = e.target?.result as string;
+
+      const currentExecution = new Map(this.pointTasksExecution());
+      const pointTasks = currentExecution.get(pointIndex);
+      if (pointTasks) {
+        const taskExecution = pointTasks.get(taskId);
+        if (taskExecution) {
+          taskExecution.end_photo_url = photoUrl;
+          currentExecution.set(pointIndex, pointTasks);
+          this.pointTasksExecution.set(currentExecution);
+
+          // Refresh popup to show updated state
+          const stop = this.routeStops()[pointIndex];
+          if (stop && stop.customer_id) {
+            this.fetchTasksAndUpdatePopup(marker, stop.customer_id, stop, pointIndex);
+          }
+        }
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
+  private saveObservations(pointIndex: number, taskId: string, observations: string, marker: any): void {
+    const currentExecution = new Map(this.pointTasksExecution());
+    const pointTasks = currentExecution.get(pointIndex);
+    if (pointTasks) {
+      const taskExecution = pointTasks.get(taskId);
+      if (taskExecution) {
+        taskExecution.observations = observations;
+        taskExecution.completed = true;
+        taskExecution.completed_at = new Date().toISOString();
+        currentExecution.set(pointIndex, pointTasks);
+        this.pointTasksExecution.set(currentExecution);
+
+        // Refresh popup to show updated state
+        const stop = this.routeStops()[pointIndex];
+        if (stop && stop.customer_id) {
+          this.fetchTasksAndUpdatePopup(marker, stop.customer_id, stop, pointIndex);
+        }
+      }
+    }
+  }
+
+  private finishTask(pointIndex: number, taskId: string, marker: any): void {
+    const currentExecution = new Map(this.pointTasksExecution());
+    const pointTasks = currentExecution.get(pointIndex);
+    if (pointTasks) {
+      const taskExecution = pointTasks.get(taskId);
+      if (taskExecution) {
+        taskExecution.completed = true;
+        taskExecution.completed_at = new Date().toISOString();
+        currentExecution.set(pointIndex, pointTasks);
+        this.pointTasksExecution.set(currentExecution);
+
+        // Refresh popup to show updated state
+        const stop = this.routeStops()[pointIndex];
+        if (stop && stop.customer_id) {
+          this.fetchTasksAndUpdatePopup(marker, stop.customer_id, stop, pointIndex);
+        }
+      }
+    }
   }
 
   private advanceToNextPoint(currentPointIndex: number, marker: any): void {
@@ -538,6 +876,30 @@ export class RouteMapComponent implements AfterViewInit, OnInit {
         <ul>${tasksList}</ul>
       </div>
     `;
+  }
+
+  // Task execution validation methods
+  private isTaskFullyCompleted(taskExecution: TaskExecution, isLastTask: boolean): boolean {
+    if (isLastTask) {
+      // Last task only requires: started, completed, started_at, completed_at, observations
+      return !!(
+        taskExecution.started &&
+        taskExecution.completed &&
+        taskExecution.started_at &&
+        taskExecution.completed_at &&
+        taskExecution.observations
+      );
+    } else {
+      // Regular tasks require: started, completed, started_at, completed_at, start_photo_url, end_photo_url
+      return !!(
+        taskExecution.started &&
+        taskExecution.completed &&
+        taskExecution.started_at &&
+        taskExecution.completed_at &&
+        taskExecution.start_photo_url &&
+        taskExecution.end_photo_url
+      );
+    }
   }
 
   private async drawRoute(origin: any, waypoints: any[]): Promise<void> {
