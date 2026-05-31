@@ -1,0 +1,137 @@
+<div class="route-map-container" [class.fullscreen]="isFullscreen()">
+  <!-- Toolbar -->
+  <mat-toolbar class="map-toolbar" color="primary">
+    <span class="toolbar-title">
+      <mat-icon>map</mat-icon>
+      Mapa de Ruta
+    </span>
+    <div class="toolbar-actions">
+      <button mat-icon-button (click)="centerRoute()" matTooltip="Centrar Ruta">
+        <mat-icon>center_focus_strong</mat-icon>
+      </button>
+      <button mat-icon-button (click)="toggleFullscreen()" matTooltip="Pantalla Completa">
+        <mat-icon>{{ isFullscreen() ? 'fullscreen_exit' : 'fullscreen' }}</mat-icon>
+      </button>
+      <button mat-icon-button (click)="toggleLegend()" matTooltip="Mostrar/Ocultar Leyenda">
+        <mat-icon>legend_toggle</mat-icon>
+      </button>
+    </div>
+  </mat-toolbar>
+
+  <div class="map-content">
+    <!-- Map -->
+    <div class="map-wrapper">
+      @if (isLoading()) {
+        <div class="map-loading">
+          <mat-spinner diameter="50"></mat-spinner>
+          <p>Cargando ruta...</p>
+        </div>
+      }
+      <div id="route-map" class="route-map"></div>
+
+      <!-- Legend -->
+      @if (showLegend()) {
+        <div class="map-legend">
+          <div class="legend-item">
+            <div class="legend-marker origin"></div>
+            <span>Inicio de ruta</span>
+          </div>
+          <div class="legend-item">
+            <div class="legend-marker customer"></div>
+            <span>Cliente</span>
+          </div>
+          <div class="legend-item">
+            <div class="legend-line"></div>
+            <span>Ruta</span>
+          </div>
+        </div>
+      }
+    </div>
+
+    <!-- Sidebar -->
+    @if (routeData()) {
+      <div class="sidebar">
+        <mat-card class="stats-card">
+          <mat-card-header>
+            <mat-card-title>Resumen de Ruta</mat-card-title>
+          </mat-card-header>
+          <mat-card-content>
+            <div class="stat-item">
+              <mat-icon>store</mat-icon>
+              <div>
+                <div class="stat-label">Total de visitas</div>
+                <div class="stat-value">{{ totalStops() }}</div>
+              </div>
+            </div>
+            <div class="stat-item">
+              <mat-icon>straighten</mat-icon>
+              <div>
+                <div class="stat-label">Distancia total</div>
+                <div class="stat-value">{{ totalDistance().toFixed(2) }} km</div>
+              </div>
+            </div>
+            <div class="stat-item">
+              <mat-icon>schedule</mat-icon>
+              <div>
+                <div class="stat-label">Tiempo estimado</div>
+                <div class="stat-value">{{ formatTime(estimatedTime()) }}</div>
+              </div>
+            </div>
+          </mat-card-content>
+        </mat-card>
+
+        <mat-card class="customers-card">
+          <mat-card-header>
+            <mat-card-title>Clientes</mat-card-title>
+          </mat-card-header>
+          <mat-card-content class="customers-list">
+            <mat-list>
+              @for (stop of routeStops(); track stop.customer_id) {
+                <mat-list-item class="customer-item">
+                  <div matListItemTitle class="customer-name">
+                    {{ stop.order }}. {{ stop.customer_name }}
+                  </div>
+                  <div matListItemSubtitle class="customer-details">
+                    <mat-chip class="category-chip" [color]="'primary'">
+                      {{ stop.category_display_name }}
+                    </mat-chip>
+                    <span class="duration">{{ stop.visit_duration_minutes }} min</span>
+                  </div>
+                  <button mat-icon-button (click)="focusOnCustomer(stop)" matTooltip="Ver en mapa">
+                    <mat-icon>location_on</mat-icon>
+                  </button>
+                </mat-list-item>
+              }
+            </mat-list>
+          </mat-card-content>
+        </mat-card>
+      </div>
+    }
+  </div>
+</div>
+
+<style>
+  /* Leaflet styles override */
+  .leaflet-container {
+    font-family: inherit;
+  }
+
+  .popup-content h3 {
+    margin: 0 0 10px 0;
+    color: #1976D2;
+  }
+
+  .popup-content h4 {
+    margin: 15px 0 8px 0;
+    color: #424242;
+  }
+
+  .popup-content ul {
+    margin: 8px 0;
+    padding-left: 20px;
+  }
+
+  .popup-content li {
+    margin: 4px 0;
+  }
+</style>

@@ -1,0 +1,296 @@
+.route-map-container {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: #f5f5f5;
+
+  &.fullscreen {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: 9999;
+  }
+}
+
+.map-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 16px;
+
+  .toolbar-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 18px;
+    font-weight: 500;
+  }
+
+  .toolbar-actions {
+    display: flex;
+    gap: 8px;
+  }
+}
+
+.map-content {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+.map-wrapper {
+  flex: 1;
+  position: relative;
+
+  .route-map {
+    width: 100%;
+    height: 100%;
+  }
+
+  .map-loading {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    background: rgba(255, 255, 255, 0.9);
+    padding: 32px;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    z-index: 1000;
+
+    p {
+      margin: 0;
+      font-size: 16px;
+      color: #424242;
+    }
+  }
+
+  .map-legend {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    background: white;
+    padding: 16px;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    z-index: 1000;
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+
+      &:last-child {
+        margin-bottom: 0;
+      }
+
+      .legend-marker {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        font-weight: 600;
+
+        &.origin {
+          background: #4CAF50;
+          color: white;
+        }
+
+        &.customer {
+          background: #2196F3;
+          color: white;
+        }
+      }
+
+      .legend-line {
+        width: 24px;
+        height: 4px;
+        background: #2196F3;
+        border-radius: 2px;
+      }
+
+      span {
+        font-size: 14px;
+        color: #424242;
+      }
+    }
+  }
+}
+
+.sidebar {
+  width: 350px;
+  min-width: 350px;
+  background: white;
+  border-left: 1px solid #e0e0e0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+
+  .stats-card {
+    margin: 16px;
+
+    .stat-item {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 16px 0;
+      border-bottom: 1px solid #f0f0f0;
+
+      &:last-child {
+        border-bottom: none;
+      }
+
+      mat-icon {
+        font-size: 32px;
+        color: #1976D2;
+      }
+
+      .stat-label {
+        font-size: 14px;
+        color: #757575;
+        margin-bottom: 4px;
+      }
+
+      .stat-value {
+        font-size: 24px;
+        font-weight: 600;
+        color: #212121;
+      }
+    }
+  }
+
+  .customers-card {
+    margin: 0 16px 16px 16px;
+    flex: 1;
+
+    .customers-list {
+      padding: 0;
+
+      .customer-item {
+        padding: 12px 0;
+        border-bottom: 1px solid #f0f0f0;
+
+        &:last-child {
+          border-bottom: none;
+        }
+
+        .customer-name {
+          font-size: 16px;
+          font-weight: 500;
+          color: #212121;
+        }
+
+        .customer-details {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          margin-top: 8px;
+
+          .category-chip {
+            font-size: 12px;
+          }
+
+          .duration {
+            font-size: 14px;
+            color: #757575;
+          }
+        }
+      }
+    }
+  }
+}
+
+/* Custom markers */
+.custom-marker {
+  .marker-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 600;
+    color: white;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    z-index: 1000;
+
+    &.origin-icon {
+      background: #4CAF50;
+      mat-icon {
+        font-size: 18px;
+      }
+    }
+
+    &.customer-icon {
+      background: #2196F3;
+    }
+  }
+}
+
+/* Leaflet marker overrides */
+:global {
+  .leaflet-marker-icon {
+    z-index: 1000 !important;
+  }
+
+  .leaflet-popup {
+    z-index: 1001 !important;
+  }
+
+  .custom-marker {
+    z-index: 1000 !important;
+  }
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+  .map-content {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    width: 100%;
+    min-width: 100%;
+    max-height: 40vh;
+    border-left: none;
+    border-top: 1px solid #e0e0e0;
+  }
+
+  .map-toolbar .toolbar-title {
+    font-size: 16px;
+  }
+
+  .map-legend {
+    top: 8px;
+    right: 8px;
+    padding: 12px;
+
+    .legend-item {
+      .legend-marker {
+        width: 20px;
+        height: 20px;
+        font-size: 10px;
+      }
+
+      .legend-line {
+        width: 20px;
+        height: 3px;
+      }
+
+      span {
+        font-size: 12px;
+      }
+    }
+  }
+}

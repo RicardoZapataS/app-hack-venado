@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { OptimizeRouteResponse } from './auth.service';
 
 @Injectable({
   providedIn: 'root'
@@ -28,5 +29,24 @@ export class ApiService {
 
   protected patch<T>(endpoint: string, body: unknown): Observable<T> {
     return this.http.patch<T>(`${this.baseUrl}${endpoint}`, body);
+  }
+
+  public optimizeRoute(params: {
+    merchandiser_id: string;
+    latitude: number;
+    longitude: number;
+    day_of_week: number;
+  }): Observable<OptimizeRouteResponse> {
+    return this.post<OptimizeRouteResponse>('/api/routes/optimize', params);
+  }
+
+  public updateLocation(params: {
+    merchandiser_id: string;
+    latitude: number;
+    longitude: number;
+    accuracy: number;
+    speed: number;
+  }): Observable<unknown> {
+    return this.post<unknown>('/api/locations', params);
   }
 }

@@ -133,6 +133,46 @@
   line-height: 1.5;
 }
 
+.tasks-section {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+.tasks-section h3 {
+  color: var(--mat-sys-primary);
+  margin: 0 0 15px 0;
+  font-size: 18px;
+}
+
+.tasks-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.task-item {
+  background: var(--mat-sys-surface-container);
+  padding: 12px;
+  border-radius: 6px;
+  border-left: 3px solid var(--mat-sys-tertiary);
+}
+
+.task-item p {
+  margin: 4px 0;
+  color: var(--mat-sys-on-surface);
+}
+
+.task-item p strong {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.task-item small {
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+}
+
 .route-actions {
   display: flex;
   gap: 15px;
@@ -171,4 +211,47 @@
 
 .next-btn:hover {
   opacity: 0.9;
+}
+
+.map-toggle-btn {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  background: var(--mat-sys-primary);
+  color: var(--mat-sys-on-primary);
+  border: none;
+  border-radius: 50%;
+  width: 48px;
+  height: 48px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+
+  &:hover {
+    opacity: 0.9;
+  }
+}
+
+.close-map-btn {
+  position: fixed;
+  top: 80px;
+  right: 20px;
+  background: var(--mat-sys-error);
+  color: var(--mat-sys-on-error);
+  border: none;
+  border-radius: 50%;
+  width: 48px;
+  height: 48px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  z-index: 10000;
+
+  &:hover {
+    opacity: 0.9;
+  }
 }

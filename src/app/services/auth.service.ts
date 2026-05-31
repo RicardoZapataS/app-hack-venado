@@ -32,6 +32,46 @@ export interface Customer {
   visit_duration_minutes: number;
 }
 
+export interface Task {
+  id: string;
+  task_description: string;
+  estimated_time_mins: number;
+}
+
+export interface OptimizedCustomer {
+  order: number;
+  customer_id: string;
+  code: string;
+  customer_name: string;
+  latitude: number;
+  longitude: number;
+  visit_duration_minutes: number;
+  category: string;
+  category_display_name: string;
+  category_icon: string;
+  tasks: Task[];
+}
+
+export interface OptimizationData {
+  total_stops: number;
+  total_distance_km: number;
+  estimated_service_minutes: number;
+  route: OptimizedCustomer[];
+}
+
+export interface GoogleMapsWaypoint {
+  lat: number;
+  lng: number;
+}
+
+export interface GoogleMapsData {
+  origin: {
+    lat: number;
+    lng: number;
+  };
+  waypoints: GoogleMapsWaypoint[];
+}
+
 export interface Merchandiser {
   id: string;
   name: string;
@@ -42,6 +82,11 @@ export interface DailyRoute {
   day_of_week: number;
   total_customers: number;
   customers: Customer[];
+}
+
+export interface OptimizeRouteResponse {
+  optimization: OptimizationData;
+  google_maps_data: GoogleMapsData;
 }
 
 @Injectable({
