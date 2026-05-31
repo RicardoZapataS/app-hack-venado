@@ -1,0 +1,14 @@
+<div class="home-container">
+  <h1>Bienvenido</h1>
+  
+  @if (user) {
+    <div class="user-info">
+      <p><strong>Nombre:</strong> {{ user.name }}</p>
+      <p><strong>ID:</strong> {{ user.id }}</p>
+      <p><strong>Rol:</strong> {{ role }}</p>
+      <p><strong>Canal:</strong> {{ canal }}</p>
+    </div>
+  }
+
+  <button (click)="logout()">Cerrar Sesión</button>
+</div>
