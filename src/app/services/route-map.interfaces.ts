@@ -102,7 +102,7 @@ export class RouteMapService {
       const deltaLng = result & 1 ? ~(result >> 1) : result >> 1;
       lng += deltaLng;
 
-      coordinates.push([lng / 1e5, lat / 1e5]);
+      coordinates.push([lat / 1e5, lng / 1e5]);
     }
 
     return coordinates;
@@ -112,8 +112,8 @@ export class RouteMapService {
     let totalDistance = 0;
     for (let i = 1; i < coords.length; i++) {
       totalDistance += this.haversineDistance(
-        coords[i - 1][1], coords[i - 1][0],
-        coords[i][1], coords[i][0]
+        coords[i - 1][0], coords[i - 1][1],
+        coords[i][0], coords[i][1]
       );
     }
     return totalDistance;

@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { OptimizeRouteResponse } from './auth.service';
+import { CompanyTasksResponse } from '../interfaces/company-tasks.interface';
 
 @Injectable({
   providedIn: 'root'
@@ -48,5 +49,9 @@ export class ApiService {
     speed: number;
   }): Observable<unknown> {
     return this.post<unknown>('/api/locations', params);
+  }
+
+  public getCompanyTasks(companyId: string): Observable<CompanyTasksResponse> {
+    return this.get<CompanyTasksResponse>(`/tareas-empresa/${companyId}`);
   }
 }
